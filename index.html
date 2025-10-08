@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Administratif Kabupaten Badung - Leaflet</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f9; color: #333; }
+    header { background: #0066cc; color: white; text-align: center; padding: 0.6rem; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    header p { margin: 0.2rem 0 0; font-size: 0.9rem; }
+    #map { height: 90vh; width: 100%; }
+    footer { text-align: center; padding: 0.7rem; font-size: 0.9rem; background: #f1f1f1; border-top: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Peta Interaktif Kabupaten Badung</h1>
+    <p>Menampilkan Batas Kabupaten dan Kecamatan</p>
+  </header>
+
+  <div id="map"></div>
+
+  <footer>&copy; 2025 - Tugas Sistem Informasi Geografis</footer>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    var map = L.map("map").setView([-8.45, 115.17], 10);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+
+    // === Layer Kabupaten Bali (tanpa Badung) ===
+    fetch("bali_kabupaten.geojson")
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: {
+            color: "#777",
+            weight: 1,
+            fillColor: "#d9d9d9",
+            fillOpacity: 0.5,
+          },
+          onEachFeature: (feature, layer) => {
+            const name = feature.properties.nm_dati2 || "Kabupaten";
+            layer.bindPopup(`<b>${name}</b>`);
+          },
+        }).addTo(map);
+      });
+
+    // === Layer batas luar Badung (garis merah) ===
+    fetch("51.03_Badung.geojson")
+      .then(res => res.json())
+      .then(data => {
+        L.geoJSON(data, {
+          style: { color: "red", weight: 3, fillOpacity: 0 },
+        }).addTo(map);
+      });
+
+    // === Layer Kecamatan Badung dengan warna berbeda ===
+    fetch("51.03_kecamatan.geojson")
+      .then(res => res.json())
+      .then(data => {
+        // Ambil semua nama kecamatan 
+        const features = data.features;
+        const namaKecamatanList = [...new Set(
+          features.map(f => f.properties.nm_kecamatan || f.properties.NAME_3)
+        )];
+
+        // Buat palet warna berbeda 
+        const palette = generateDistinctColors(namaKecamatanList.length);
+
+        // Map nama kecamatan ke warna
+        const warnaMap = {};
+        namaKecamatanList.forEach((nama, i) => {
+          warnaMap[nama] = palette[i];
+        });
+
+        // Tampilkan layer kecamatan
+        L.geoJSON(data, {
+          style: function(feature) {
+            const nama = feature.properties.nm_kecamatan || feature.properties.NAME_3 || "Kecamatan";
+            return {
+              color: "black",
+              weight: 1,
+              fillColor: warnaMap[nama],
+              fillOpacity: 0.8,
+            };
+          },
+          onEachFeature: function(feature, layer) {
+            const nama = feature.properties.nm_kecamatan || feature.properties.NAME_3 || "Kecamatan";
+            layer.bindPopup(`<b>Kecamatan ${nama}</b>`);
+          },
+        })
+        .addTo(map)
+        .bringToFront();
+      });
+
+    // === Fungsi pembuat warna berbeda ===
+    function generateDistinctColors(numColors) {
+      const colors = [];
+      const saturation = 70;
+      const lightness = 55;
+      for (let i = 0; i < numColors; i++) {
+        const hue = Math.floor((360 / numColors) * i);
+        colors.push(`hsl(${hue}, ${saturation}%, ${lightness}%)`);
+      }
+      return colors;
+    }
+  </script>
+</body>
+</html>
